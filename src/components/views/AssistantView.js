@@ -317,6 +317,154 @@ export class AssistantView extends LitElement {
         .col-listen {
             flex: 0 0 42%;
             border-right: 1px solid var(--border);
+            transition: flex-basis 0.25s ease;
+        }
+
+        .col-listen.lang {
+            flex-basis: 60%;
+        }
+
+        /* ── 🌐 Modo idioma ── */
+
+        .pill-btn.lang-on {
+            border-color: #22c55e;
+            color: #22c55e;
+        }
+
+        .lang-answer {
+            flex: 3;
+            overflow-y: auto;
+            padding: var(--space-sm) var(--space-md);
+            min-height: 0;
+        }
+
+        .zone-title {
+            font-size: var(--font-size-xs);
+            font-family: var(--font-mono);
+            color: var(--text-muted);
+            letter-spacing: 0.04em;
+            margin: 2px 0 6px;
+        }
+
+        .lcard {
+            border: 1px solid var(--border);
+            border-left: 4px solid #22c55e;
+            border-radius: 8px;
+            padding: 8px 10px;
+            margin-bottom: 10px;
+            background: var(--bg-elevated);
+            opacity: 0.55;
+            user-select: text;
+        }
+
+        .lcard * {
+            user-select: text;
+        }
+
+        .lcard.latest,
+        .lcard:hover {
+            opacity: 1;
+        }
+
+        .lcard.latest {
+            box-shadow: 0 0 0 1px rgba(34, 197, 94, 0.4);
+        }
+
+        .lcard-head {
+            display: flex;
+            gap: 6px;
+            font-size: var(--font-size-xs);
+            font-family: var(--font-mono);
+            color: #22c55e;
+            margin-bottom: 4px;
+        }
+
+        .badge {
+            border: 1px solid currentColor;
+            border-radius: 6px;
+            padding: 0 5px;
+            font-size: 10px;
+        }
+
+        .lq-en {
+            font-weight: var(--font-weight-semibold);
+            color: var(--text-primary);
+            font-size: var(--font-size-sm);
+        }
+
+        .lq-es {
+            color: #93c5fd;
+            font-size: var(--font-size-sm);
+            margin-top: 2px;
+        }
+
+        .opt {
+            display: flex;
+            gap: 8px;
+            margin-top: 8px;
+            padding-top: 6px;
+            border-top: 1px dashed var(--border);
+        }
+
+        .opt-n {
+            flex: 0 0 auto;
+            font-family: var(--font-mono);
+            color: #22c55e;
+            font-weight: var(--font-weight-semibold);
+        }
+
+        .opt-en {
+            color: var(--text-primary);
+            font-size: var(--font-size-sm);
+            font-weight: var(--font-weight-semibold);
+        }
+
+        .opt-es {
+            color: var(--text-muted);
+            font-size: var(--font-size-xs);
+        }
+
+        .opt.stall .opt-en {
+            font-weight: normal;
+            font-style: italic;
+        }
+
+        .lstate {
+            font-size: var(--font-size-xs);
+            color: #f1c40f;
+            margin-top: 6px;
+        }
+
+        .lang-convo {
+            flex: 2;
+            overflow-y: auto;
+            min-height: 0;
+            padding: var(--space-xs) var(--space-md) var(--space-sm);
+            border-top: 1px solid var(--border);
+        }
+
+        .pair {
+            margin-bottom: 8px;
+            user-select: text;
+        }
+
+        .pair * {
+            user-select: text;
+        }
+
+        .pair-en {
+            font-size: var(--font-size-xs);
+            color: var(--text-muted);
+        }
+
+        .pair-es {
+            font-size: var(--font-size-sm);
+            color: var(--text-primary);
+        }
+
+        .pair-es.pending {
+            color: var(--text-muted);
+            font-style: italic;
         }
 
         .col-screen {
@@ -621,6 +769,9 @@ export class AssistantView extends LitElement {
         _confirm: { state: true },
         _showTranscript: { state: true },
         _tick: { state: true },
+        _langMode: { state: true },
+        _langSegs: { state: true },
+        _langCards: { state: true },
     };
 
     constructor() {
@@ -640,6 +791,9 @@ export class AssistantView extends LitElement {
         this._confirm = null; // 'listen' | 'screen' | null
         this._showTranscript = true;
         this._tick = 0;
+        this._langMode = false; // 🌐 Modo idioma (solo inglés)
+        this._langSegs = []; // conversación: {id, en, es, at, error, esperaHasta}
+        this._langCards = []; // más reciente primero: {id, en, es, replies, estado, origen}
     }
 
     getProfileNames() {
@@ -772,7 +926,38 @@ export class AssistantView extends LitElement {
                 }
             };
             this.handleSttUsage = (e, u) => (this._sttUsage = { ...u, receivedAt: Date.now() });
-            this.handleLlmUsage = (e, u) => (this._llmUsage = { ...u, receivedAt: Date.now() });
+            // Un registro por modelo: respuestas (qwen) y traducción (gpt-oss) tienen cupos separados.
+            this.handleLlmUsage = (e, u) => (this._llmUsage = { ...(this._llmUsage || {}), [u.model]: { ...u, receivedAt: Date.now() } });
+
+            // ── 🌐 Modo idioma ──
+            this.handleLangSegment = (e, s) => {
+                const box = this.shadowRoot && this.shadowRoot.querySelector('.lang-convo');
+                const atBottom = !box || box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+                this._langSegs = [...this._langSegs, s].slice(-300);
+                if (atBottom) {
+                    this.updateComplete.then(() => {
+                        const b = this.shadowRoot.querySelector('.lang-convo');
+                        if (b) b.scrollTop = b.scrollHeight;
+                    });
+                }
+            };
+            this.handleLangSegmentUpdate = (e, u) => {
+                this._langSegs = this._langSegs.map(s => (s.id === u.id ? { ...s, ...u } : s));
+            };
+            this.handleLangCard = (e, c) => {
+                this._langCards = [c, ...this._langCards].slice(0, 60);
+                this.updateComplete.then(() => {
+                    const b = this.shadowRoot.querySelector('.lang-answer');
+                    if (b) b.scrollTop = 0;
+                });
+            };
+            this.handleLangCardUpdate = (e, u) => {
+                this._langCards = this._langCards.map(c => (c.id === u.id ? { ...c, ...u } : c));
+            };
+            ipcRenderer.on('lang:segment', this.handleLangSegment);
+            ipcRenderer.on('lang:segment-update', this.handleLangSegmentUpdate);
+            ipcRenderer.on('lang:card', this.handleLangCard);
+            ipcRenderer.on('lang:card-update', this.handleLangCardUpdate);
             this.handleQaCard = (e, card) => {
                 this._cards = [card, ...this._cards].slice(0, 100);
                 this.updateComplete.then(() => {
@@ -790,6 +975,7 @@ export class AssistantView extends LitElement {
             ipcRenderer.invoke('stt:get-state').then(s => {
                 if (s) {
                     this._sttLang = s.language;
+                    this._langMode = !!s.languageMode;
                     if (s.paused) this._sttState = { state: 'paused', message: '' };
                 }
             });
@@ -846,11 +1032,23 @@ export class AssistantView extends LitElement {
     _renderUsage() {
         void this._tick; // fuerza el recálculo periódico
         const u = this._sttUsage;
-        const l = this._llmUsage;
+        const all = this._llmUsage || {};
+        // Respuestas/capturas = modelo qwen; traducción del Modo idioma = gpt-oss (cupo aparte).
+        const l = Object.values(all).find(x => !String(x.model).startsWith('openai/gpt-oss')) || null;
+        const t = Object.values(all).find(x => String(x.model).startsWith('openai/gpt-oss')) || null;
         const hourRemaining = u ? this._refill(u.hourRemainingAudioSec, u.hourAudioLimitSec, u.receivedAt, 3600) : null;
         const dayRemaining = u ? this._refill(u.dayRemainingAudioSec, u.dayAudioLimitSec, u.receivedAt, 86400) : null;
         const llmLimit = l && l.limitRequestsDay !== null ? Number(l.limitRequestsDay) : null;
         const llmReq = l && l.remainingRequestsDay !== null ? this._refill(Number(l.remainingRequestsDay), llmLimit, l.receivedAt, 86400) : null;
+        const trLimit = t && t.limitRequestsDay !== null ? Number(t.limitRequestsDay) : null;
+        const trReq = t && t.remainingRequestsDay !== null ? this._refill(Number(t.remainingRequestsDay), trLimit, t.receivedAt, 86400) : null;
+        const trRow = this._langMode
+            ? html`<div class="usage-row">
+                  <span class="usage-label">Traducción hoy</span>
+                  ${this._bar(trReq, trLimit)}
+                  <span class="usage-val">${trReq === null ? 'sin datos aún' : `quedan ${Math.floor(trReq)} de ${trLimit}`}</span>
+              </div>`
+            : '';
         return html`
             <div
                 class="usage"
@@ -871,7 +1069,98 @@ export class AssistantView extends LitElement {
                     ${this._bar(llmReq, llmLimit)}
                     <span class="usage-val">${llmReq === null ? 'sin datos aún' : `quedan ${Math.floor(llmReq)} de ${llmLimit} peticiones`}</span>
                 </div>
+                ${trRow}
             </div>
+        `;
+    }
+
+    // ── 🌐 Modo idioma ──
+
+    async _toggleLangMode() {
+        const { ipcRenderer } = window.require('electron');
+        this._langMode = await ipcRenderer.invoke('lang:set', !this._langMode);
+    }
+
+    _renderLangCard(card, latest) {
+        void this._tick;
+        const time = new Date(card.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+        const stall = card.estado !== 'lista';
+        const wait = card.estado === 'esperando' && card.esperaHasta ? Math.max(0, Math.ceil((card.esperaHasta - Date.now()) / 1000)) : null;
+        const origen = card.origen === 'local' ? html`<span class="badge" title="Respuesta precargada: sin esperar a la API">⚡ al instante</span>` : '';
+        return html`
+            <div class="lcard ${latest ? 'latest' : ''}">
+                <div class="lcard-head">
+                    <span>❓ PARA RESPONDER · ${time}</span>
+                    ${origen}
+                    <span class="spacer"></span>
+                    <span>#${card.id}</span>
+                </div>
+                <div class="lq-en">${card.en}</div>
+                <div class="lq-es">${card.es || '…traduciendo'}</div>
+                ${(card.replies || []).map(
+                    (r, i) => html`
+                        <div class="opt ${stall ? 'stall' : ''}">
+                            <span class="opt-n">${'①②③'[i] || '•'}</span>
+                            <div>
+                                <div class="opt-en">${r.en}</div>
+                                <div class="opt-es">${r.es}</div>
+                            </div>
+                        </div>
+                    `
+                )}
+                ${card.estado === 'generando' ? html`<div class="lstate">✍️ Preparando respuestas a medida… (mientras tanto, frases para ganar tiempo)</div>` : ''}
+                ${card.estado === 'esperando' ? html`<div class="lstate">⏳ Límite de Groq: respondiendo en ~${wait} s</div>` : ''}
+                ${card.estado === 'error' ? html`<div class="lstate">🟨 ${card.error || 'No se pudieron generar respuestas'}</div>` : ''}
+            </div>
+        `;
+    }
+
+    _renderLanguageColumn(st, label, fmtTime) {
+        return html`
+            <section class="col col-listen lang">
+                <div class="col-head">
+                    <span class="dot ${st}"></span>
+                    <span class="col-title">🌐 Modo idioma</span>
+                    <span>🇬🇧→🇪🇸 · ${label}</span>
+                    <span class="spacer"></span>
+                    <button class="pill-btn" @click=${this._togglePause}>${st === 'paused' ? '▶ Reanudar' : '⏸ Pausar'}</button>
+                    ${this._confirm === 'listen' ? '' : this._renderClear('listen', 'conversación y respuestas')}
+                    <button class="pill-btn lang-on" @click=${this._toggleLangMode} title="Volver a la escucha normal">Salir</button>
+                </div>
+                ${this._confirm === 'listen' ? html`<div class="col-head">${this._renderClear('listen', 'conversación y respuestas')}</div>` : ''}
+                ${this._renderUsage()}
+                <div class="lang-answer">
+                    <div class="zone-title">💬 PARA RESPONDER</div>
+                    ${this._langCards.length === 0
+                        ? html`<div class="empty">
+                              ${st === 'paused'
+                                  ? 'Escucha en pausa.'
+                                  : 'Cuando te pregunten o te pidan algo en inglés, aquí verás la traducción y 3 respuestas para decir.'}
+                          </div>`
+                        : this._langCards.map((c, i) => this._renderLangCard(c, i === 0))}
+                </div>
+                <div class="lang-convo">
+                    <div class="zone-title">📝 CONVERSACIÓN EN VIVO (inglés → español)</div>
+                    ${this._langSegs.length === 0
+                        ? html`<div class="empty">Esperando voz en inglés…</div>`
+                        : this._langSegs.map(
+                              s => html`
+                                  <div class="pair">
+                                      <div class="pair-en"><span class="seg-time">${fmtTime(s.at)}</span>${s.en}</div>
+                                      <div class="pair-es ${s.es ? '' : 'pending'}">
+                                          → ${s.es
+                                              ? s.es
+                                              : s.esperaHasta
+                                                ? 'esperando el límite de Groq…'
+                                                : s.error
+                                                  ? `sin traducción (${s.error})`
+                                                  : 'traduciendo…'}
+                                      </div>
+                                  </div>
+                              `
+                          )}
+                </div>
+            </section>
         `;
     }
 
@@ -889,7 +1178,10 @@ export class AssistantView extends LitElement {
         if (which === 'listen') {
             this._cards = [];
             this._transcript = [];
+            this._langSegs = [];
+            this._langCards = [];
             await ipcRenderer.invoke('qa:clear');
+            await ipcRenderer.invoke('lang:clear');
         } else {
             await ipcRenderer.invoke('screen:clear');
             this.dispatchEvent(new CustomEvent('clear-screen', { bubbles: true, composed: true }));
@@ -939,6 +1231,7 @@ export class AssistantView extends LitElement {
         const label =
             st === 'paused' ? 'En pausa' : st === 'limited' ? 'Esperando límite de Groq' : st === 'stopped' ? 'Detenida' : 'Escuchando';
         const fmtTime = t => new Date(t).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+        if (this._langMode) return this._renderLanguageColumn(st, label, fmtTime);
         return html`
             <section class="col col-listen">
                 <div class="col-head">
@@ -946,6 +1239,7 @@ export class AssistantView extends LitElement {
                     <span class="col-title">🎧 Escucha</span>
                     <span>${label}</span>
                     <span class="spacer"></span>
+                    <button class="pill-btn" @click=${this._toggleLangMode} title="Inglés fijo: traducción en vivo y respuestas sugeridas">🌐 Modo idioma</button>
                     <button class="pill-btn ${this._sttLang === 'es' ? 'on' : ''}" @click=${() => this._setLang('es')} title="Idioma de la sesión">ES</button>
                     <button class="pill-btn ${this._sttLang === 'en' ? 'on' : ''}" @click=${() => this._setLang('en')} title="Idioma de la sesión">EN</button>
                     <button class="pill-btn" @click=${this._togglePause}>${st === 'paused' ? '▶ Reanudar' : '⏸ Pausar'}</button>
@@ -999,6 +1293,10 @@ export class AssistantView extends LitElement {
             if (this.handleSttUsage) ipcRenderer.removeListener('stt:usage', this.handleSttUsage);
             if (this.handleLlmUsage) ipcRenderer.removeListener('llm:usage', this.handleLlmUsage);
             if (this.handleQaCard) ipcRenderer.removeListener('qa:card', this.handleQaCard);
+            if (this.handleLangSegment) ipcRenderer.removeListener('lang:segment', this.handleLangSegment);
+            if (this.handleLangSegmentUpdate) ipcRenderer.removeListener('lang:segment-update', this.handleLangSegmentUpdate);
+            if (this.handleLangCard) ipcRenderer.removeListener('lang:card', this.handleLangCard);
+            if (this.handleLangCardUpdate) ipcRenderer.removeListener('lang:card-update', this.handleLangCardUpdate);
             if (this._tickTimer) clearInterval(this._tickTimer);
         }
     }
