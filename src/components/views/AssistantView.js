@@ -324,6 +324,96 @@ export class AssistantView extends LitElement {
             flex-basis: 60%;
         }
 
+        .col-listen.full {
+            flex: 1 1 auto;
+            border-right: none;
+        }
+
+        .col-screen.collapsed {
+            display: none;
+        }
+
+        .screen-tab {
+            flex: 0 0 34px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 0;
+            background: var(--bg-elevated);
+            border: none;
+            border-left: 1px solid var(--border);
+            color: var(--text-primary);
+            cursor: pointer;
+            font-size: var(--font-size-xs);
+        }
+
+        .screen-tab:hover {
+            background: var(--bg-surface);
+            color: var(--accent);
+        }
+
+        .screen-tab-text {
+            writing-mode: vertical-rl;
+            font-family: var(--font-mono);
+            letter-spacing: 0.08em;
+        }
+
+        .opt-label {
+            font-size: 10px;
+            font-family: var(--font-mono);
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .opt.neg .opt-n,
+        .opt.neg .opt-label {
+            color: #f87171;
+        }
+
+        .zone-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 6px;
+        }
+
+        .zone-row .zone-title {
+            margin: 0;
+        }
+
+        .say-btn {
+            background: rgba(250, 204, 21, 0.12);
+            border: 1px solid #facc15;
+            color: #facc15;
+            cursor: pointer;
+            font-size: var(--font-size-xs);
+            font-family: var(--font-mono);
+            padding: 3px 12px;
+            border-radius: 100px;
+        }
+
+        .say-btn:hover {
+            background: rgba(250, 204, 21, 0.25);
+        }
+
+        .lcard.reaccion {
+            border-left-color: #60a5fa;
+        }
+
+        .lcard.reaccion .lcard-head {
+            color: #60a5fa;
+        }
+
+        .lcard.sugerencia {
+            border-left-color: #facc15;
+        }
+
+        .lcard.sugerencia .lcard-head {
+            color: #facc15;
+        }
+
         /* ── 🌐 Modo idioma ── */
 
         .pill-btn.lang-on {
@@ -772,6 +862,7 @@ export class AssistantView extends LitElement {
         _langMode: { state: true },
         _langSegs: { state: true },
         _langCards: { state: true },
+        _screenCollapsed: { state: true },
     };
 
     constructor() {
@@ -793,7 +884,8 @@ export class AssistantView extends LitElement {
         this._tick = 0;
         this._langMode = false; // 🌐 Modo idioma (solo inglés)
         this._langSegs = []; // conversación: {id, en, es, at, error, esperaHasta}
-        this._langCards = []; // más reciente primero: {id, en, es, replies, estado, origen}
+        this._langCards = []; // más reciente primero: {id, tipo, en, es, replies, estado, origen}
+        this._screenCollapsed = false;
     }
 
     getProfileNames() {
@@ -1079,6 +1171,13 @@ export class AssistantView extends LitElement {
     async _toggleLangMode() {
         const { ipcRenderer } = window.require('electron');
         this._langMode = await ipcRenderer.invoke('lang:set', !this._langMode);
+        // Con la Pantalla plegada, la ventana se ajusta al ancho de cada modo.
+        if (this._screenCollapsed) await ipcRenderer.invoke('window-set-width', this._langMode ? 760 : 620);
+    }
+
+    async _askWhatToSay() {
+        const { ipcRenderer } = window.require('electron');
+        await ipcRenderer.invoke('lang:suggest-now');
     }
 
     _renderLangCard(card, latest) {
@@ -1087,28 +1186,39 @@ export class AssistantView extends LitElement {
         const stall = card.estado !== 'lista';
         const wait = card.estado === 'esperando' && card.esperaHasta ? Math.max(0, Math.ceil((card.esperaHasta - Date.now()) / 1000)) : null;
         const origen = card.origen === 'local' ? html`<span class="badge" title="Respuesta precargada: sin esperar a la API">⚡ al instante</span>` : '';
+        const tipo = card.tipo || 'pregunta';
+        const head = tipo === 'reaccion' ? '👋 PARA REACCIONAR' : tipo === 'sugerencia' ? '💡 QUÉ DECIR' : '❓ PARA RESPONDER';
+        const labels =
+            tipo === 'sugerencia' ? ['Seguir el tema', 'Opinar', 'Preguntar', 'Cerrar / cambiar'] : ['Común', 'Informal', 'Negativa', 'Devolver la pregunta'];
+        const negIndex = tipo === 'sugerencia' ? -1 : 2;
         return html`
-            <div class="lcard ${latest ? 'latest' : ''}">
+            <div class="lcard ${tipo} ${latest ? 'latest' : ''}">
                 <div class="lcard-head">
-                    <span>❓ PARA RESPONDER · ${time}</span>
+                    <span>${head} · ${time}</span>
                     ${origen}
                     <span class="spacer"></span>
                     <span>#${card.id}</span>
                 </div>
-                <div class="lq-en">${card.en}</div>
-                <div class="lq-es">${card.es || '…traduciendo'}</div>
+                ${tipo === 'sugerencia'
+                    ? html`<div class="lq-es">Frases para seguir la conversación ahora mismo</div>`
+                    : html`<div class="lq-en">${card.en}</div>
+                          <div class="lq-es">${card.es || '…traduciendo'}</div>`}
                 ${(card.replies || []).map(
                     (r, i) => html`
-                        <div class="opt ${stall ? 'stall' : ''}">
-                            <span class="opt-n">${'①②③'[i] || '•'}</span>
+                        <div class="opt ${stall ? 'stall' : ''} ${i === negIndex ? 'neg' : ''}">
+                            <span class="opt-n">${'①②③④'[i] || '•'}</span>
                             <div>
+                                ${stall ? '' : html`<div class="opt-label">${labels[i] || ''}</div>`}
                                 <div class="opt-en">${r.en}</div>
                                 <div class="opt-es">${r.es}</div>
                             </div>
                         </div>
                     `
                 )}
-                ${card.estado === 'generando' ? html`<div class="lstate">✍️ Preparando respuestas a medida… (mientras tanto, frases para ganar tiempo)</div>` : ''}
+                ${card.estado === 'generando' && tipo === 'sugerencia' ? html`<div class="lstate">✍️ Leyendo la conversación para proponerte qué decir…</div>` : ''}
+                ${card.estado === 'generando' && tipo !== 'sugerencia'
+                    ? html`<div class="lstate">✍️ Preparando respuestas a medida… (mientras tanto, frases para ganar tiempo)</div>`
+                    : ''}
                 ${card.estado === 'esperando' ? html`<div class="lstate">⏳ Límite de Groq: respondiendo en ~${wait} s</div>` : ''}
                 ${card.estado === 'error' ? html`<div class="lstate">🟨 ${card.error || 'No se pudieron generar respuestas'}</div>` : ''}
             </div>
@@ -1117,7 +1227,7 @@ export class AssistantView extends LitElement {
 
     _renderLanguageColumn(st, label, fmtTime) {
         return html`
-            <section class="col col-listen lang">
+            <section class="col col-listen lang ${this._screenCollapsed ? 'full' : ''}">
                 <div class="col-head">
                     <span class="dot ${st}"></span>
                     <span class="col-title">🌐 Modo idioma</span>
@@ -1130,7 +1240,13 @@ export class AssistantView extends LitElement {
                 ${this._confirm === 'listen' ? html`<div class="col-head">${this._renderClear('listen', 'conversación y respuestas')}</div>` : ''}
                 ${this._renderUsage()}
                 <div class="lang-answer">
-                    <div class="zone-title">💬 PARA RESPONDER</div>
+                    <div class="zone-row">
+                        <div class="zone-title">💬 PARA RESPONDER</div>
+                        <span class="spacer"></span>
+                        <button class="say-btn" @click=${this._askWhatToSay} title="Te propone 4 frases para seguir la conversación, aunque nadie haya preguntado nada">
+                            💡 ¿Qué digo?
+                        </button>
+                    </div>
                     ${this._langCards.length === 0
                         ? html`<div class="empty">
                               ${st === 'paused'
@@ -1233,7 +1349,7 @@ export class AssistantView extends LitElement {
         const fmtTime = t => new Date(t).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
         if (this._langMode) return this._renderLanguageColumn(st, label, fmtTime);
         return html`
-            <section class="col col-listen">
+            <section class="col col-listen ${this._screenCollapsed ? 'full' : ''}">
                 <div class="col-head">
                     <span class="dot ${st}"></span>
                     <span class="col-title">🎧 Escucha</span>
@@ -1317,8 +1433,25 @@ export class AssistantView extends LitElement {
         }
     }
 
+    // ── Plegar / desplegar la columna Pantalla (la ventana se estrecha para ocupar menos) ──
+
+    async _setScreenCollapsed(collapsed) {
+        if (collapsed === this._screenCollapsed) return;
+        const { ipcRenderer } = window.require('electron');
+        if (collapsed) {
+            localStorage.setItem('copiloto.expandedWidth', String(window.outerWidth));
+            this._screenCollapsed = true;
+            await ipcRenderer.invoke('window-set-width', this._langMode ? 760 : 620);
+        } else {
+            this._screenCollapsed = false;
+            await ipcRenderer.invoke('window-set-width', Number(localStorage.getItem('copiloto.expandedWidth')) || 1100);
+        }
+        localStorage.setItem('copiloto.screenCollapsed', collapsed ? '1' : '0');
+    }
+
     async handleScreenAnswer() {
         if (this.isAnalyzing) return;
+        if (this._screenCollapsed) await this._setScreenCollapsed(false);
         if (window.captureManualScreenshot) {
             this.isAnalyzing = true;
             this._responseCountWhenStarted = this.responses.length;
@@ -1475,6 +1608,8 @@ export class AssistantView extends LitElement {
     firstUpdated() {
         super.firstUpdated();
         this.updateResponseContent();
+        // Recupera si la columna Pantalla estaba plegada en la sesión anterior.
+        if (localStorage.getItem('copiloto.screenCollapsed') === '1') this._setScreenCollapsed(true);
     }
 
     updated(changedProperties) {
@@ -1496,6 +1631,12 @@ export class AssistantView extends LitElement {
                 this.isAnalyzing = false;
             }
         }
+
+        // Llega una respuesta a una captura (p. ej. con Ctrl+Enter) con la columna plegada → se despliega sola.
+        if (changedProperties.has('responses') && this._screenCollapsed) {
+            const before = changedProperties.get('responses');
+            if (Array.isArray(before) && this.responses.length > before.length) this._setScreenCollapsed(false);
+        }
     }
 
     updateResponseContent() {
@@ -1516,12 +1657,18 @@ export class AssistantView extends LitElement {
         return html`
           <div class="split">
             ${this._renderListenColumn()}
-            <section class="col col-screen">
+            ${this._screenCollapsed
+                ? html`<button class="screen-tab" @click=${() => this._setScreenCollapsed(false)} title="Mostrar la columna Pantalla">
+                      <span>⟨</span><span>🖥️</span><span class="screen-tab-text">Pantalla</span>
+                  </button>`
+                : ''}
+            <section class="col col-screen ${this._screenCollapsed ? 'collapsed' : ''}">
             <div class="col-head">
                 <span class="col-title">🖥️ Pantalla</span>
                 ${this._confirm === 'screen' ? '' : html`<span>Solo cuando tú lo pides (botón o Ctrl+Enter)</span>`}
                 <span class="spacer"></span>
                 ${this._renderClear('screen', 'capturas y su chat')}
+                <button class="pill-btn" @click=${() => this._setScreenCollapsed(true)} title="Plegar la columna Pantalla (la ventana ocupa menos)">⟩</button>
             </div>
             <div class="response-container" id="responseContainer"></div>
 

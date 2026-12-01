@@ -311,6 +311,20 @@ function setupWindowIpcHandlers(mainWindow, sendToRenderer, geminiSessionRef) {
         }
     });
 
+    // Ancho de la ventana al plegar/desplegar la columna Pantalla (se mantiene dentro de la pantalla).
+    ipcMain.handle('window-set-width', (event, width) => {
+        if (mainWindow.isDestroyed()) return null;
+        const { screen } = require('electron');
+        const w = Math.max(480, Math.min(2400, Math.round(Number(width) || DEFAULT_MAIN_WINDOW_SIZE.width)));
+        const b = mainWindow.getBounds();
+        const wa = screen.getDisplayMatching(b).workArea;
+        let x = b.x;
+        if (x + w > wa.x + wa.width) x = Math.max(wa.x, wa.x + wa.width - w);
+        mainWindow.setMinimumSize(480, MIN_WINDOW_SIZE.height);
+        mainWindow.setBounds({ x, y: b.y, width: w, height: b.height });
+        return mainWindow.getBounds().width;
+    });
+
     ipcMain.handle('window-minimize', () => {
         if (!mainWindow.isDestroyed()) {
             mainWindow.minimize();
