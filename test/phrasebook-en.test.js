@@ -14,6 +14,10 @@ describe('matchPhrasebook: aciertos', () => {
         ['Hi! How are you?', 'how-are-you'],
         ['So, any questions?', 'any-questions'],
         ['Is there anything else?', 'anything-else'],
+        ['Hello buddy!', 'greeting'],
+        ["Hey man, what's up?", 'greeting'],
+        ['My bad, sorry.', 'sorry'],
+        ['Thanks a lot!', 'thanks'],
     ];
     for (const [text, id] of cases) {
         test(`${id}: ${text}`, () => {
@@ -55,7 +59,8 @@ describe('PHRASES: integridad', () => {
             assert.ok(p.id && typeof p.id === 'string');
             assert.ok(p.es && typeof p.es === 'string');
             assert.ok(Array.isArray(p.patterns) && p.patterns.length >= 1);
-            assert.equal(p.replies.length, 3);
+            assert.equal(p.replies.length, 4); // común, informal, negativa, devolver
+            assert.ok(['pregunta', 'reaccion'].includes(p.tipo), 'tipo válido');
             for (const r of p.replies) {
                 assert.ok(r.en && r.en.trim());
                 assert.ok(r.es && r.es.trim());
