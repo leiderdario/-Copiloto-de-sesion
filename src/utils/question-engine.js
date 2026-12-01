@@ -35,7 +35,53 @@ const INTERROGATIVES = [
     'tengo una duda',
     'una pregunta',
     'no entiendo',
-    // inglés
+    'me podrias',
+    'me puedes',
+    'nos podrias',
+    'nos puedes',
+    'no me queda claro',
+    'no me quedo claro',
+    'que pasa',
+    'que pasaria',
+    'para que sirve',
+    'que diferencia',
+    'cual es',
+    'cual seria',
+    'como seria',
+    'como se',
+    'como hago',
+    'como hacemos',
+    'seria mejor',
+    'es mejor',
+    'conviene',
+    'vale la pena',
+    'se hace con',
+    'se usa',
+    'sabes si',
+    'alguien sabe',
+    'hay que',
+    // inglés: expresiones
+    'can you',
+    'could you',
+    'would you',
+    'is it',
+    'is there',
+    'are there',
+    'do you',
+    'do we',
+    'does it',
+    'should i',
+    'should we',
+    'i was wondering',
+    'i wonder',
+    'wondering if',
+    'any idea',
+    'do you know',
+    'what about',
+    'how about',
+    'would it be',
+    'is it possible',
+    // inglés: palabras sueltas (solo cuentan al inicio de una frase)
     'how',
     'what',
     'why',
@@ -43,15 +89,20 @@ const INTERROGATIVES = [
     'where',
     'when',
     'who',
-    'can you',
-    'could you',
-    'would you',
-    'is it',
-    'is there',
-    'do you',
-    'does it',
-    'should i',
-    'should we',
+    'is',
+    'are',
+    'do',
+    'does',
+    'did',
+    'can',
+    'could',
+    'would',
+    'should',
+    'will',
+    'have',
+    'has',
+    'may',
+    'shall',
 ];
 
 function normalize(text) {
@@ -76,22 +127,37 @@ function isCandidate(text) {
     if (INTERROGATIVES.some(w => w.includes(' ') && n.includes(' ' + w + ' '))) return true;
     const clauses = (text || '')
         .split(/[.!;:\n]|,\s*(?=profe|profesor|oye|disculpa|perdona|una pregunta)/i)
-        .map(c => normalize(c).replace(/^(profe|profesor|oye|disculpa|perdona|y|entonces|pero|bueno)\s+/, ''));
+        .map(c => normalize(c).replace(/^((profe|profesor|oye|disculpa|perdona|y|entonces|pero|bueno|so|and|but|okay|ok|well)\s+)+/, ''));
     return clauses.some(c => INTERROGATIVES.some(w => !w.includes(' ') && (c === w || c.startsWith(w + ' '))));
 }
 
+// Términos técnicos que distinguen preguntas parecidas (LEFT/RIGHT, SUMA/PROMEDIO, 2025/2026…).
+const TECH_TERMS = new Set([
+    'left', 'right', 'inner', 'outer', 'full', 'cross', 'join', 'where', 'having', 'group', 'order', 'union',
+    'suma', 'sum', 'promedio', 'avg', 'average', 'count', 'contar', 'max', 'min', 'maximo', 'minimo',
+    'buscarv', 'buscarx', 'buscarh', 'sumar', 'contar', 'indice', 'coincidir', 'filtro', 'filter',
+    'select', 'insert', 'update', 'delete', 'merge', 'pivot', 'index', 'cte', 'with', 'window', 'partition',
+]);
+
+function techTokens(norm) {
+    return new Set(norm.split(' ').filter(w => TECH_TERMS.has(w) || /\d/.test(w)));
+}
+
+// Misma pregunta = casi las mismas palabras (Jaccard ≥ 0,85) Y los mismos términos técnicos.
 function sameQuestion(a, b) {
     const x = normalize(a).replace(/[?¿]/g, '').trim();
     const y = normalize(b).replace(/[?¿]/g, '').trim();
     if (!x || !y) return false;
-    if (x === y || x.includes(y) || y.includes(x)) return true;
-    // Similitud por palabras (Jaccard)
+    if (x === y) return true;
+    const tx = techTokens(x);
+    const ty = techTokens(y);
+    if (tx.size !== ty.size || [...tx].some(t => !ty.has(t))) return false;
     const sx = new Set(x.split(' ').filter(w => w.length > 2));
     const sy = new Set(y.split(' ').filter(w => w.length > 2));
     if (!sx.size || !sy.size) return false;
     let inter = 0;
     for (const w of sx) if (sy.has(w)) inter++;
-    return inter / (sx.size + sy.size - inter) >= 0.7;
+    return inter / (sx.size + sy.size - inter) >= 0.85;
 }
 
 function parseJsonLoose(text) {

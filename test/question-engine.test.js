@@ -15,8 +15,14 @@ describe('sameQuestion', () => {
     test('same modulo case, accents and punctuation', () => {
         assert.equal(sameQuestion('¿Cuál es la diferencia entre LEFT JOIN e INNER JOIN?', 'cual es la diferencia entre left join e inner join'), true);
     });
-    test('containment', () => {
-        assert.equal(sameQuestion('diferencia entre left join e inner join', 'Cuál es la diferencia entre left join e inner join y cuándo uso cada uno'), true);
+    test('una pregunta ampliada es otra pregunta (no se descarta)', () => {
+        assert.equal(sameQuestion('diferencia entre left join e inner join', 'Cuál es la diferencia entre left join e inner join y cuándo uso cada uno'), false);
+    });
+    test('términos técnicos distintos = preguntas distintas (LEFT vs RIGHT)', () => {
+        assert.equal(sameQuestion('¿Cuál es la diferencia entre LEFT JOIN e INNER JOIN?', '¿Cuál es la diferencia entre LEFT JOIN y RIGHT JOIN?'), false);
+    });
+    test('la misma pregunta con un vocativo delante sigue siendo la misma', () => {
+        assert.equal(sameQuestion('¿Cómo saco el total por región de este año?', 'Profe, ¿cómo saco el total por región de este año?'), true);
     });
     test('unrelated', () => {
         assert.equal(sameQuestion('¿Cómo hago un JOIN?', '¿Dónde se entrega el trabajo final?'), false);
@@ -169,4 +175,53 @@ test('isCandidate: palabras sueltas solo al inicio de frase', () => {
         ['Y cómo lo filtro por año', true],
     ];
     for (const [text, expected] of cases) assert.equal(isCandidate(text), expected, text);
+});
+
+describe('banco de frases', () => {
+    const preguntas = [
+        'Me podrías explicar el HAVING',
+        'Y si la columna tiene nulos qué pasa',
+        'Cómo hago un buscarv con dos criterios',
+        'Cuál es la diferencia entre UNION y UNION ALL',
+        'Por qué me sale error en el GROUP BY',
+        'Se puede usar una tabla dinámica con varias hojas',
+        'Dónde configuro el índice de la tabla',
+        'Tengo una duda con la función COALESCE',
+        'Puedes repetir cómo se hace el merge en pandas',
+        'Cuántos registros devuelve el LEFT JOIN',
+        'Do we need an index here',
+        'I was wondering how we handle late data',
+        'Can I use a CTE instead',
+        'How do I pivot this table in pandas',
+        'What is the difference between WHERE and HAVING',
+        'Could you show the window function again',
+        'Is there a way to avoid the nested loop',
+        'Why does the merge duplicate rows',
+        'Should we normalize the dates first',
+        'Do you know if Excel handles that many rows',
+    ];
+    const noPreguntas = [
+        'Primero vamos a ver la tabla de ventas que tiene fecha',
+        'Lo hicimos como en la clase anterior',
+        'Bueno, ahora cargamos el archivo CSV en el notebook',
+        'Gracias a todos por venir hoy',
+        'Esta consulta agrupa las ventas por región',
+        'El resultado lo guardamos en una tabla temporal',
+        'Ayer terminé el informe de ventas del trimestre',
+        'Vamos a crear una columna nueva con el total',
+        'Esto funciona como un filtro sobre la tabla',
+        'Perfecto, seguimos con el siguiente ejercicio',
+        'that is what I said',
+        'Good morning everyone, welcome to the session',
+        'I loaded the table yesterday and it looks fine',
+        'The query returns the total sales by region',
+        'This is the part where we create the index',
+        'We will see how the merge works in the next slide',
+        'Thanks, that was very helpful',
+        'I think the data is clean now',
+        'Let me share the notebook with you later',
+        'So that is basically what happens with the nulls',
+    ];
+    for (const t of preguntas) test(`pregunta sin signos: ${t}`, () => assert.equal(isCandidate(t), true));
+    for (const t of noPreguntas) test(`no pregunta: ${t}`, () => assert.equal(isCandidate(t), false));
 });
