@@ -1,7 +1,7 @@
 {
     "name": "copiloto-de-sesion",
     "productName": "Copiloto de sesion",
-    "version": "0.9.0",
+    "version": "0.10.0",
     "description": "Copiloto de sesion: escucha la clase o reunion, detecta preguntas y las responde; analiza capturas bajo demanda (Groq, gratis). Basado en Cheating Daddy v0.8.0.",
     "main": "src/index.js",
     "scripts": {
