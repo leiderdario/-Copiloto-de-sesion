@@ -62,4 +62,34 @@ const NO_SCREEN_PROMPT = `${USER_CONTEXT}
 
 Responde al grano: la respuesta concreta primero (máximo 3-5 líneas o el bloque de código), sin introducciones.`;
 
-module.exports = { USER_CONTEXT, questionPrompt, VISION_PROMPT, SCREEN_CHAT_PROMPT, NO_SCREEN_PROMPT };
+// ── Modo idioma (solo inglés) ──
+
+// Traducción + detección (modelo rápido). Salida JSON pequeña.
+function translatePrompt() {
+    return `You translate live English speech from a work meeting (data analytics / consulting / teaching) into natural
+Latin American Spanish, and you detect questions or requests addressed to the listener.
+
+Rules:
+- "es": faithful, natural Spanish translation of the FRAGMENT only (not the context).
+- Do NOT translate technical terms: pipeline, dashboard, query, JOIN, GROUP BY, DataFrame, ETL, schema,
+  data warehouse, Excel, SQL, Python, pandas, Spark, API, KPI, deadline.
+- "preguntas": real questions or requests that the listener should answer or act on (also indirect ones:
+  "I was wondering if…", "could you…", "we need you to…"). Ignore fillers ("right?", "you know?", "okay?").
+  If a question is split between the context and the fragment, rebuild it complete. Empty list if none.
+Return ONLY JSON: {"es":"...","preguntas":[{"en":"question in English, cleaned","es":"traducción"}]}`;
+}
+
+// Respuestas sugeridas (para decirlas en voz alta).
+function suggestPrompt() {
+    return `${USER_CONTEXT}
+
+The user is in a meeting in ENGLISH and must answer the question below. English is not their first language.
+Write 3 reply options in SIMPLE, NATURAL spoken English (B1-B2 level, short sentences, max 30 words each), first person:
+  1. short and direct answer;
+  2. more complete or technical answer (data/SQL/Excel/Python terms are fine);
+  3. a polite way to ask for clarification or buy time, specific to this question.
+Each option with its Spanish translation. Never invent numbers, dates or names: use placeholders like [X] or [day].
+Return ONLY JSON: {"opciones":[{"en":"...","es":"..."},{"en":"...","es":"..."},{"en":"...","es":"..."}]}`;
+}
+
+module.exports = { USER_CONTEXT, questionPrompt, VISION_PROMPT, SCREEN_CHAT_PROMPT, NO_SCREEN_PROMPT, translatePrompt, suggestPrompt };

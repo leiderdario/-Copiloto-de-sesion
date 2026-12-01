@@ -7,6 +7,7 @@ const { getAvailableModel, incrementLimitCount, getApiKey, getGroqApiKey, increm
 const path = require('path');
 const { createGroqStt, DEFAULTS: STT_DEFAULTS } = require('./groq-stt');
 const { createQuestionEngine } = require('./question-engine');
+const { createLanguageEngine } = require('./language-engine');
 const { VISION_PROMPT, SCREEN_CHAT_PROMPT, NO_SCREEN_PROMPT } = require('./prompts-copiloto');
 const { startTransportLog, logTransportEvent, closeTransportLog } = require('./transportLogger');
 
@@ -22,7 +23,11 @@ const STT_GLOSSARY =
     'Clase de análisis de datos: Excel, MySQL, Python, pandas, Spark, SQL. Particionado, skew, shuffle, broadcast join, ' +
     'idempotencia, linaje, catálogo de datos, upsert, CDC, SLA, ventana temporal, watermark, compactación, JOIN, GROUP BY, ' +
     'BUSCARV, SUMAR.SI.CONJUNTO, tabla dinámica, DataFrame.';
+const STT_GLOSSARY_EN =
+    'Data analytics meeting: Excel, MySQL, SQL, Python, pandas, Spark, pipeline, dashboard, ETL, JOIN, GROUP BY, ' +
+    'DataFrame, data warehouse, schema, query, KPI, deadline, stakeholder.';
 let sttLanguage = 'es';
+let languageMode = false; // 🌐 Modo idioma: inglés fijo, traducción y respuestas sugeridas
 let _stt = null;
 function getStt() {
     if (!_stt) {
@@ -30,17 +35,22 @@ function getStt() {
             getApiKey: getGroqApiKey,
             getOptions: () => {
                 const config = getConfig();
-                return {
+                const base = {
                     ...STT_DEFAULTS,
                     model: config.groqSttModel || STT_DEFAULTS.model,
                     language: sttLanguage,
-                    prompt: STT_GLOSSARY,
+                    prompt: sttLanguage === 'en' ? STT_GLOSSARY_EN : STT_GLOSSARY,
                 };
+                // Modo idioma: siempre inglés (sin autodetección) y cortes más rápidos.
+                return languageMode
+                    ? { ...base, language: 'en', prompt: STT_GLOSSARY_EN, minSegmentMs: 3000, flushSilenceMs: 900 }
+                    : base;
             },
             usageFile: path.join(getConfigDir(), 'stt-usage.json'),
             onSegment: seg => {
                 sendToRenderer('stt:segment', seg);
-                getQuestionEngine().addSegment(seg);
+                if (languageMode) getLanguageEngine().addSegment(seg);
+                else getQuestionEngine().addSegment(seg);
             },
             onStatus: st => sendToRenderer('stt:status', st),
             onUsage: u => sendToRenderer('stt:usage', u),
@@ -93,9 +103,12 @@ function imageMime(b64) {
 }
 
 // Llamada corta a Groq en modo JSON (sin thinking) para el motor de preguntas.
-async function groqJson(messages) {
+async function groqJson(messages, { model, maxTokens = 900, temperature = 0.2 } = {}) {
     const config = getConfig();
-    const model = config.groqModel;
+    model = model || config.groqModel;
+    const reasoning = model.startsWith('openai/gpt-oss-')
+        ? { reasoning_effort: 'low', include_reasoning: false }
+        : getGroqReasoningOptions(model, true);
     const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
         method: 'POST',
         headers: { Authorization: `Bearer ${getGroqApiKey()}`, 'Content-Type': 'application/json' },
@@ -103,15 +116,48 @@ async function groqJson(messages) {
             model,
             messages,
             response_format: { type: 'json_object' },
-            temperature: 0.2,
-            max_completion_tokens: 900, // capa gratuita: 1.000 tokens de salida por minuto
-            ...getGroqReasoningOptions(model, true),
+            temperature,
+            max_completion_tokens: maxTokens, // capa gratuita: 1.000 tokens de salida por minuto
+            ...reasoning,
         }),
     });
     reportLlmUsage(res, model);
-    if (!res.ok) throw new Error(friendlyGroqError(res.status, await res.text()).replace(/^🟨 /, ''));
+    if (!res.ok) {
+        const body = await res.text();
+        const err = new Error(friendlyGroqError(res.status, body).replace(/^🟨 /, ''));
+        err.status = res.status;
+        err.retryAfterSec = res.status === 429 ? retryAfterSeconds(res, body) : 0;
+        throw err;
+    }
     const json = await res.json();
     return json.choices?.[0]?.message?.content || '';
+}
+
+// Segundos que Groq pide esperar (cabecera retry-after o texto "try again in 11.3s").
+function retryAfterSeconds(res, body) {
+    const h = Number(res.headers.get('retry-after'));
+    if (h > 0) return Math.ceil(h);
+    const m = /try again in ([\d.]+)(ms|s|m)/i.exec(body || '');
+    if (!m) return 15;
+    const v = parseFloat(m[1]);
+    return Math.max(1, Math.ceil(m[2] === 'm' ? v * 60 : m[2] === 'ms' ? v / 1000 : v));
+}
+
+let _languageEngine = null;
+function getLanguageEngine() {
+    if (!_languageEngine) {
+        _languageEngine = createLanguageEngine({
+            translate: messages =>
+                groqJson(messages, { model: getConfig().groqTranslateModel || 'openai/gpt-oss-20b', maxTokens: 400, temperature: 0.1 }),
+            suggest: messages => groqJson(messages, { maxTokens: 500, temperature: 0.4 }),
+            onSegment: s => sendToRenderer('lang:segment', s),
+            onSegmentUpdate: u => sendToRenderer('lang:segment-update', u),
+            onCard: c => sendToRenderer('lang:card', c),
+            onCardUpdate: u => sendToRenderer('lang:card-update', u),
+            onNotice: message => sendToRenderer('stt:status', { state: 'warning', message }),
+        });
+    }
+    return _languageEngine;
 }
 
 let _questionEngine = null;
@@ -1208,7 +1254,17 @@ function setupGeminiIpcHandlers(geminiSessionRef) {
     });
     ipcMain.handle('stt:get-state', async () => {
         getStt().emitUsage();
-        return { paused: getStt().isPaused(), language: sttLanguage };
+        return { paused: getStt().isPaused(), language: sttLanguage, languageMode };
+    });
+    ipcMain.handle('lang:set', async (event, on) => {
+        languageMode = !!on;
+        getStt().reconfigure();
+        console.log(`[idioma] Modo idioma ${languageMode ? 'activado (inglés fijo)' : 'desactivado'}`);
+        return languageMode;
+    });
+    ipcMain.handle('lang:clear', async () => {
+        getLanguageEngine().clear();
+        return true;
     });
 
     ipcMain.handle('initialize-groq-free', async (event, profile = 'interview', customPrompt = '') => {
@@ -1221,6 +1277,7 @@ function setupGeminiIpcHandlers(geminiSessionRef) {
         currentSystemPrompt = NO_SCREEN_PROMPT;
         screenContextPinned = false;
         getQuestionEngine().clear();
+        getLanguageEngine().clear();
         getStt().start();
         console.log('[groq-free] Sesión iniciada (sin Gemini ni cloud)');
         return true;

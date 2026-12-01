@@ -424,7 +424,12 @@ function createGroqStt({ getApiKey, getOptions, usageFile, onSegment, onStatus, 
         }
     }
 
-    return { start, stop, setPaused, pushPcm, isPaused: () => paused, emitUsage: usage };
+    // Aplica nuevas opciones de corte (p. ej. al entrar en Modo idioma). Lo que estaba a medias se descarta.
+    function reconfigure() {
+        segmenter = createSegmenter(getOptions());
+    }
+
+    return { start, stop, setPaused, pushPcm, reconfigure, isPaused: () => paused, emitUsage: usage };
 }
 
 module.exports = {
