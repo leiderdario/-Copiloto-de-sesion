@@ -9,7 +9,9 @@
 // usuario); si vuelve a fallar, aviso 🟨. Todo en memoria (F6).
 
 const { matchPhrasebook, STALL_REPLIES, normalizeEn } = require('./phrasebook-en');
-const { translatePrompt, suggestPrompt } = require('./prompts-copiloto');
+const { translatePrompt, suggestPrompt, dialoguePrompt } = require('./prompts-copiloto');
+
+const DIALOGUE_WINDOW_MS = 90000; // "¿Qué digo?": conversación de los últimos 90 s
 
 const CONTEXT_SEGMENTS = 3;
 const DEDUPE_MS = 90000;
@@ -79,8 +81,8 @@ function createLanguageEngine({
         return cards.find(c => t - c.at <= DEDUPE_MS && sameQuestionEn(c.en, en));
     }
 
-    function newCard({ en, es, replies, estado, origen }) {
-        const card = { id: ++cardId, en, es: es || null, replies, estado, origen, at: now() };
+    function newCard({ en, es, replies, estado, origen, tipo = 'pregunta' }) {
+        const card = { id: ++cardId, tipo, en, es: es || null, replies, estado, origen, at: now() };
         cards.push({ id: card.id, en, at: card.at });
         cards = cards.filter(c => now() - c.at <= DEDUPE_MS * 2);
         onCard(card);
@@ -96,7 +98,7 @@ function createLanguageEngine({
         // 1. Al instante: frases habituales.
         for (const m of matchPhrasebook(seg.text)) {
             if (findCard(m.en)) continue;
-            newCard({ en: m.en, es: m.es, replies: m.replies, estado: 'lista', origen: 'local' });
+            newCard({ en: m.en, es: m.es, replies: m.replies, estado: 'lista', origen: 'local', tipo: m.tipo || 'pregunta' });
         }
 
         // 2. Traducción + detección por la API.
@@ -188,23 +190,48 @@ function createLanguageEngine({
     }
 
     async function runSuggest(job) {
-        const text = await suggest([
-            { role: 'system', content: suggestPrompt() },
-            {
-                role: 'user',
-                content: `Conversación reciente: ${job.context.trim().slice(-1500) || '(nada)'}\nPregunta para el usuario: ${job.en}`,
-            },
-        ]);
+        const messages = job.dialogue
+            ? [
+                  { role: 'system', content: dialoguePrompt() },
+                  { role: 'user', content: `Conversación reciente (lo que dicen los demás):\n${job.context.trim().slice(-2000) || '(nada todavía)'}` },
+              ]
+            : [
+                  { role: 'system', content: suggestPrompt() },
+                  {
+                      role: 'user',
+                      content: `Conversación reciente: ${job.context.trim().slice(-1500) || '(nada)'}\nPregunta para el usuario: ${job.en}`,
+                  },
+              ];
+        const text = await suggest(messages);
         if (job.epoch !== epoch) return;
         const json = parseJsonLoose(text);
-        const opciones = json && Array.isArray(json.opciones) ? json.opciones.filter(o => o && o.en).slice(0, 3) : [];
+        const opciones = json && Array.isArray(json.opciones) ? json.opciones.filter(o => o && o.en).slice(0, 4) : [];
         if (!opciones.length) throw new Error('no llegaron respuestas sugeridas');
         const replies = opciones.map(o => ({ en: String(o.en), es: String(o.es || '') }));
-        replyCache.set(normalizeEn(job.en), replies);
+        if (!job.dialogue) replyCache.set(normalizeEn(job.en), replies);
         onCardUpdate({ id: job.cardId, replies, estado: 'lista' });
     }
 
-    return { addSegment, clear };
+    // 💡 "¿Qué digo?": frases para seguir la conversación aunque no haya pregunta.
+    function suggestNow() {
+        const t = now();
+        const context = segments
+            .filter(s => t - s.at <= DIALOGUE_WINDOW_MS)
+            .map(s => s.en)
+            .join(' ');
+        const card = newCard({
+            en: 'What could I say now?',
+            es: '¿Qué puedo decir ahora?',
+            replies: [],
+            estado: 'generando',
+            origen: 'api',
+            tipo: 'sugerencia',
+        });
+        enqueue({ kind: 'suggest', dialogue: true, cardId: card.id, en: card.en, context, epoch });
+        return card.id;
+    }
+
+    return { addSegment, clear, suggestNow };
 }
 
 module.exports = { createLanguageEngine, sameQuestionEn, parseJsonLoose };

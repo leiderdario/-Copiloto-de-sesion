@@ -48,17 +48,17 @@ describe('language-engine', () => {
         assert.equal(log.cards.length, 1); // antes de cualquier await
         assert.equal(log.cards[0].origen, 'local');
         assert.equal(log.cards[0].estado, 'lista');
-        assert.equal(log.cards[0].replies.length, 3);
+        assert.equal(log.cards[0].replies.length, 4); // común, informal, negativa, devolver
         await tick();
         assert.equal(log.translateCalls, 1);
     });
 
     test('onSegment síncrono y onSegmentUpdate tras traducir', async () => {
         const { engine, log } = setup();
-        const id = engine.addSegment({ text: 'Hello team' });
+        const id = engine.addSegment({ text: 'Okay team, moving on' });
         assert.equal(log.segments.length, 1);
         assert.equal(log.segments[0].id, id);
-        assert.equal(log.segments[0].en, 'Hello team');
+        assert.equal(log.segments[0].en, 'Okay team, moving on');
         assert.equal(log.segments[0].es, null);
         assert.equal(log.segUpdates.length, 0);
         await tick();
@@ -114,7 +114,7 @@ describe('language-engine', () => {
                 throw rateErr(5);
             },
         });
-        const id = engine.addSegment({ text: 'Hello team' });
+        const id = engine.addSegment({ text: 'Okay team, moving on' });
         await tick();
         assert.equal(calls, 1);
         assert.equal(log.scheduled.length, 1);
@@ -135,7 +135,7 @@ describe('language-engine', () => {
                 return JSON.stringify({ es: 'ok', preguntas: [] });
             },
         });
-        const id = engine.addSegment({ text: 'Hello team' });
+        const id = engine.addSegment({ text: 'Okay team, moving on' });
         await tick();
         log.scheduled[0].fn();
         await tick();
@@ -175,7 +175,7 @@ describe('language-engine', () => {
                 return q('Why is the index slow on this table');
             },
         });
-        engine.addSegment({ text: 'Hello team' });
+        engine.addSegment({ text: 'Okay team, moving on' });
         await tick();
         engine.clear();
         release();
@@ -188,5 +188,37 @@ describe('language-engine', () => {
     test('sameQuestionEn', () => {
         assert.equal(sameQuestionEn('Could you walk me through the pipeline?', 'could you walk me through the pipeline'), true);
         assert.equal(sameQuestionEn('Could you walk me through the pipeline?', 'How long would the migration take?'), false);
+    });
+});
+
+describe('language-engine: saludos y ¿Qué digo?', () => {
+    test('"Hello buddy" da tarjeta local de tipo reaccion con 4 respuestas', () => {
+        const { engine, log } = setup();
+        engine.addSegment({ text: 'Hello buddy!' });
+        assert.equal(log.cards.length, 1);
+        assert.equal(log.cards[0].tipo, 'reaccion');
+        assert.equal(log.cards[0].replies.length, 4);
+    });
+
+    test('suggestNow crea una tarjeta "sugerencia" y pide frases con la conversación reciente', async () => {
+        const seen = [];
+        const { engine, log } = setup({
+            suggest: async messages => {
+                seen.push(messages);
+                return JSON.stringify({ opciones: [1, 2, 3, 4].map(n => ({ en: 'line ' + n, es: 'frase ' + n })) });
+            },
+        });
+        engine.addSegment({ text: 'We moved the pipeline to Spark last month.' });
+        await tick();
+        const id = engine.suggestNow();
+        const card = log.cards.find(c => c.id === id);
+        assert.equal(card.tipo, 'sugerencia');
+        assert.equal(card.estado, 'generando');
+        await tick();
+        const upd = log.cardUpdates.find(u => u.id === id && u.estado === 'lista');
+        assert.ok(upd, 'la tarjeta se completa');
+        assert.equal(upd.replies.length, 4);
+        const userMsg = seen[seen.length - 1].find(m => m.role === 'user').content;
+        assert.match(userMsg, /pipeline to Spark/);
     });
 });

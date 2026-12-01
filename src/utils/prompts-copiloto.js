@@ -73,6 +73,10 @@ Rules:
 - "es": faithful, natural Spanish translation of the FRAGMENT only (not the context).
 - Do NOT translate technical terms: pipeline, dashboard, query, JOIN, GROUP BY, DataFrame, ETL, schema,
   data warehouse, Excel, SQL, Python, pandas, Spark, API, KPI, deadline.
+- Informal speech and slang: translate the MEANING, not word by word, with an equivalent informal Spanish
+  expression, and add "(informal)" at the end. Examples: "hello buddy" → "¡Hola, amigo! (informal)";
+  "what's up, man?" → "¿Qué tal, hermano? (informal)"; "my bad" → "Culpa mía (informal)";
+  "gonna/wanna/gotta" = going to / want to / have to; "no worries" → "Tranquilo, no pasa nada".
 - "preguntas": real questions or requests that the listener should answer or act on (also indirect ones:
   "I was wondering if…", "could you…", "we need you to…"). Ignore fillers ("right?", "you know?", "okay?").
   If a question is split between the context and the fragment, rebuild it complete. Empty list if none.
@@ -84,12 +88,41 @@ function suggestPrompt() {
     return `${USER_CONTEXT}
 
 The user is in a meeting in ENGLISH and must answer the question below. English is not their first language.
-Write 3 reply options in SIMPLE, NATURAL spoken English (B1-B2 level, short sentences, max 30 words each), first person:
-  1. short and direct answer;
-  2. more complete or technical answer (data/SQL/Excel/Python terms are fine);
-  3. a polite way to ask for clarification or buy time, specific to this question.
+Write EXACTLY 4 reply options in SIMPLE, NATURAL spoken English (B1-B2 level, short sentences, max 30 words each),
+first person, in this order:
+  1. COMMON: the most usual, polite and positive answer (technical terms are fine if needed);
+  2. INFORMAL: the same idea but casual and friendly, as with a colleague ("Sure thing!", "Yeah, totally");
+  3. NEGATIVE: a polite "no", disagreement or "I can't", with a short reason or alternative
+     (for open questions: a polite limitation, e.g. "I can't confirm that yet");
+  4. RETURN: turn the question back to the other person or ask them something relevant
+     ("What's your deadline on your side?", "What do you think?").
 Each option with its Spanish translation. Never invent numbers, dates or names: use placeholders like [X] or [day].
-Return ONLY JSON: {"opciones":[{"en":"...","es":"..."},{"en":"...","es":"..."},{"en":"...","es":"..."}]}`;
+Return ONLY JSON: {"opciones":[{"en":"...","es":"..."},{"en":"...","es":"..."},{"en":"...","es":"..."},{"en":"...","es":"..."}]}`;
 }
 
-module.exports = { USER_CONTEXT, questionPrompt, VISION_PROMPT, SCREEN_CHAT_PROMPT, NO_SCREEN_PROMPT, translatePrompt, suggestPrompt };
+// 💡 "¿Qué digo?": frases para seguir la conversación aunque nadie haya preguntado nada.
+function dialoguePrompt() {
+    return `${USER_CONTEXT}
+
+The user is in a meeting in ENGLISH (not their first language) and got stuck: they don't know what to say next.
+Read the recent conversation (what the others said) and write EXACTLY 4 short lines the user could say NOW,
+in SIMPLE, NATURAL spoken English (B1-B2, max 25 words each), first person, in this order:
+  1. CONTINUE: react to or build on the last thing said;
+  2. OPINION: give a short opinion or experience about the topic;
+  3. QUESTION: ask a relevant question to keep the conversation going;
+  4. WRAP UP: summarize, propose a next step or move to another topic politely.
+If the conversation is empty, give friendly small talk to open a work meeting.
+Each line with its Spanish translation. Never invent numbers, dates or names: use placeholders like [X].
+Return ONLY JSON: {"opciones":[{"en":"...","es":"..."},{"en":"...","es":"..."},{"en":"...","es":"..."},{"en":"...","es":"..."}]}`;
+}
+
+module.exports = {
+    USER_CONTEXT,
+    questionPrompt,
+    VISION_PROMPT,
+    SCREEN_CHAT_PROMPT,
+    NO_SCREEN_PROMPT,
+    translatePrompt,
+    suggestPrompt,
+    dialoguePrompt,
+};

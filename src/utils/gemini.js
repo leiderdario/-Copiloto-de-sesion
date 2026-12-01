@@ -25,7 +25,8 @@ const STT_GLOSSARY =
     'BUSCARV, SUMAR.SI.CONJUNTO, tabla dinámica, DataFrame.';
 const STT_GLOSSARY_EN =
     'Data analytics meeting: Excel, MySQL, SQL, Python, pandas, Spark, pipeline, dashboard, ETL, JOIN, GROUP BY, ' +
-    'DataFrame, data warehouse, schema, query, KPI, deadline, stakeholder.';
+    'DataFrame, data warehouse, schema, query, KPI, deadline, stakeholder. ' +
+    "Hey buddy, what's up, man, bro, dude, gonna, wanna, gotta, gotcha, no worries, my bad, cool, awesome.";
 let sttLanguage = 'es';
 let languageMode = false; // 🌐 Modo idioma: inglés fijo, traducción y respuestas sugeridas
 let _stt = null;
@@ -149,7 +150,7 @@ function getLanguageEngine() {
         _languageEngine = createLanguageEngine({
             translate: messages =>
                 groqJson(messages, { model: getConfig().groqTranslateModel || 'openai/gpt-oss-20b', maxTokens: 400, temperature: 0.1 }),
-            suggest: messages => groqJson(messages, { maxTokens: 500, temperature: 0.4 }),
+            suggest: messages => groqJson(messages, { maxTokens: 650, temperature: 0.4 }), // 4 opciones + traducción
             onSegment: s => sendToRenderer('lang:segment', s),
             onSegmentUpdate: u => sendToRenderer('lang:segment-update', u),
             onCard: c => sendToRenderer('lang:card', c),
@@ -1262,6 +1263,7 @@ function setupGeminiIpcHandlers(geminiSessionRef) {
         console.log(`[idioma] Modo idioma ${languageMode ? 'activado (inglés fijo)' : 'desactivado'}`);
         return languageMode;
     });
+    ipcMain.handle('lang:suggest-now', async () => getLanguageEngine().suggestNow());
     ipcMain.handle('lang:clear', async () => {
         getLanguageEngine().clear();
         return true;
