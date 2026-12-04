@@ -1,10 +1,10 @@
 <div align="center">
 
-<img src="src/assets/logo.png" alt="Copiloto de sesión" width="96" />
+<img src="src/assets/logo.png" alt="Quill" width="96" />
 
-# Copiloto de sesión
+# Quill
 
-**Escucha tu clase o reunión, detecta las preguntas y las responde solo.**
+**Copiloto de sesión: escucha tu clase o reunión, detecta las preguntas y las responde solo.**
 **Cuando se lo pides, lee tu pantalla y te da la solución.**
 
 <sub>Excel en español · MySQL 8 · Python / pandas · Windows · 100 % gratis con Groq</sub>
@@ -13,7 +13,7 @@
 
 [![Descargar para Windows](https://img.shields.io/badge/Descargar-Windows%20.exe-2563eb?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/leiderdario/-Copiloto-de-sesion/releases/latest)
 
-![Versión](https://img.shields.io/badge/versión-0.9.0-8b5cf6?style=flat-square)
+![Versión](https://img.shields.io/badge/versión-0.12.0-8b5cf6?style=flat-square)
 ![Plataforma](https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4?style=flat-square&logo=windows)
 ![Electron](https://img.shields.io/badge/Electron-30-47848f?style=flat-square&logo=electron&logoColor=white)
 ![Groq](https://img.shields.io/badge/IA-Groq%20(gratis)-f55036?style=flat-square)
@@ -27,7 +27,8 @@
 ## 📑 Contenido
 
 1. [Qué es](#-qué-es)
-2. [Cómo se ve](#-cómo-se-ve)
+2. [Novedades](#-novedades)
+3. [Cómo se ve](#-cómo-se-ve)
 3. [Instalación rápida (recomendada)](#-instalación-rápida-recomendada)
 4. [Clave de Groq](#-clave-de-groq-gratis)
 5. [Ejecutar desde el código fuente](#-ejecutar-desde-el-código-fuente)
@@ -52,12 +53,28 @@ clase o atiendes a un cliente:
 | 🟦 | **Detecta las preguntas** y las **responde solo** | Cada pregunta en su tarjeta, con la respuesta justo debajo |
 | 🖥️ | **Lee tu pantalla** solo cuando tú lo pides | Botón o `Ctrl+Enter` → fórmula, consulta o código, explicado |
 | 💬 | **Chat sobre la captura** | Pregunta lo que quieras sobre lo que acaba de leer, y responde al grano |
+| 🌐 | **Modo idioma** para reuniones en **inglés** | Traduce lo que oyes y te sugiere **4 respuestas** listas para decir; si te quedas en blanco, **💡 ¿Qué digo?** te da 4 frases para seguir |
 | 📊 | **Límites en vivo** | Ves cuánta voz e IA te quedan en la capa gratuita |
 | 🙈 | **Invisible al compartir pantalla** | El panel no sale en Teams, Meet ni en grabaciones |
 
 > [!IMPORTANT]
 > Tu **micrófono nunca sale del PC**. Solo se transcribe lo que dicen los demás (el audio del
 > sistema), así que nunca responde a tus propias preguntas.
+
+---
+
+## 🆕 Novedades
+
+**0.12.0 · Quill**
+- 🔤 La app pasa a llamarse **Quill** (antes *Copiloto de sesión*): nombre e icono nuevos. El ejecutable es `Quill.exe`.
+- 🎯 **Capturas mucho más precisas en tests y preguntas de opción múltiple.** El modelo ahora razona en privado y responde ya decidido: se acabaron las contradicciones del tipo *“espera… corrección… re-lectura”*, y la respuesta siempre coincide con su explicación. Copia la opción literal y evalúa todas antes de elegir. *(Para que quepa en el cupo gratuito de Groq, conviene capturar 1–2 preguntas por vez.)*
+
+**0.11.0**
+- 🗂️ Columna **Pantalla** plegable y recordatorio del atajo `Ctrl+º`.
+
+**0.10.0 · Modo idioma**
+- 🌐 **Modo idioma (inglés):** traduce en vivo lo que se dice en la reunión y, por cada pregunta, te ofrece **4 respuestas** para decir en voz alta (común, informal, negativa y devolver la pregunta), cada una con su traducción al español.
+- 💡 **¿Qué digo?:** cuando te quedas en blanco, 4 frases para continuar la conversación (reaccionar, opinar, preguntar o cerrar el tema).
 
 ---
 
@@ -89,7 +106,7 @@ clase o atiendes a un cliente:
 
 > Para usarlo en cualquier PC con Windows. **No necesitas instalar Node.js ni nada más.**
 
-1. **Descarga** `Copiloto-de-sesion-Setup.exe` desde
+1. **Descarga** `Quill-Setup.exe` desde
    [**Releases**](https://github.com/leiderdario/-Copiloto-de-sesion/releases/latest).
 2. **Ábrelo.** Se instala solo en unos segundos y crea un acceso directo en el escritorio y en el menú Inicio.
 3. Si Windows muestra **“Windows protegió tu PC”** (pasa con programas sin firma digital):
@@ -99,7 +116,7 @@ clase o atiendes a un cliente:
 <details>
 <summary><b>Desinstalar</b></summary>
 
-Configuración de Windows → Aplicaciones → *Copiloto de sesion* → Desinstalar.
+Configuración de Windows → Aplicaciones → *Quill* → Desinstalar.
 
 </details>
 
@@ -170,7 +187,7 @@ npm start
 npm run make
 ```
 
-El instalador queda en `out/make/squirrel.windows/x64/Copiloto-de-sesion-Setup.exe`.
+El instalador queda en `out/make/squirrel.windows/x64/Quill-Setup.exe`.
 
 </details>
 
