@@ -1300,11 +1300,11 @@ export class MainView extends LitElement {
                     this._mode === 'local'
                         ? html`
                               <div class="title-row">
-                                  <div class="page-title">Cheating Daddy <span class="mode-suffix">Local AI</span></div>
+                                  <div class="page-title">Quill <span class="mode-suffix">Local AI</span></div>
                                   <button class="help-btn" @click=${this._openLocalHelp} aria-label="Open Local AI help">${helpIcon}</button>
                               </div>
                           `
-                        : html` <div class="page-title">${html`Cheating Daddy <span class="mode-suffix">Groq free</span>`}</div> `
+                        : html` <div class="page-title">${html`Quill <span class="mode-suffix">Groq free</span>`}</div> `
                 }
                 <div class="page-subtitle">${this._mode === 'local' ? 'Run models locally on your machine' : 'Groq free tier · no Gemini, no cloud'}</div>
 
@@ -1328,7 +1328,7 @@ export class MainView extends LitElement {
                         <div class="help-section">
                             <div class="help-section-title">Native local AI</div>
                             <div class="help-section-text">
-                                Cheating Daddy runs llama.cpp and whisper.cpp directly. Everything stays on your computer — no external AI service or
+                                Quill runs llama.cpp and whisper.cpp directly. Everything stays on your computer — no external AI service or
                                 Ollama installation is required.
                             </div>
                         </div>

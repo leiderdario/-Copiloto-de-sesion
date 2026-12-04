@@ -5,8 +5,8 @@ module.exports = {
     packagerConfig: {
         asar: true,
         extraResource: ['./src/assets/SystemAudioDump'],
-        name: 'Copiloto de sesion',
-        executableName: 'copiloto-de-sesion',
+        name: 'Quill',
+        executableName: 'Quill',
         icon: 'src/assets/logo',
         // use `security find-identity -v -p codesigning` to find your identity
         // for macos signing
@@ -31,10 +31,10 @@ module.exports = {
         {
             name: '@electron-forge/maker-squirrel',
             config: {
-                name: 'copiloto_de_sesion',
-                productName: 'Copiloto de sesion',
-                shortcutName: 'Copiloto de sesion',
-                setupExe: 'Copiloto-de-sesion-Setup.exe',
+                name: 'Quill',
+                productName: 'Quill',
+                shortcutName: 'Quill',
+                setupExe: 'Quill-Setup.exe',
                 setupIcon: 'src/assets/logo.ico',
                 createDesktopShortcut: true,
                 createStartMenuShortcut: true,
@@ -49,8 +49,8 @@ module.exports = {
             platforms: ['linux'],
             config: {
                 options: {
-                    name: 'Cheating Daddy',
-                    productName: 'Cheating Daddy',
+                    name: 'Quill',
+                    productName: 'Quill',
                     genericName: 'AI Assistant',
                     description: 'AI assistant for interviews and learning',
                     categories: ['Development', 'Education'],
