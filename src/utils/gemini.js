@@ -214,6 +214,12 @@ let messageBuffer = '';
 let groqRequestStartedForTurn = false;
 
 const GROQ_MAX_COMPLETION_TOKENS = 16384;
+// Capturas con razonamiento en la capa gratuita: Groq rechaza de antemano ("Request too large") toda petición cuya
+// salida estimada supere el OTPM de 1.000/min. Con tope 950 siempre cabe; la respuesta va primero, así que si se
+// corta es al final del "Por qué".
+const GROQ_SCREEN_MAX_COMPLETION_TOKENS = 950;
+const GROQ_SCREEN_EMPTY_MESSAGE =
+    'La captura tenía demasiado para razonarlo dentro del límite gratuito de Groq. Captura menos preguntas a la vez (1-2) y vuelve a intentarlo.';
 const GROQ_EMPTY_RESPONSE_MESSAGE =
     'Groq reached the maximum completion-token limit before returning a final answer. Disable thinking in Home → AI responses and try again.';
 
@@ -421,9 +427,9 @@ function getGroqReasoningOptions(model, disableThinking) {
             reasoning_format: 'hidden',
         };
 
-        if (disableThinking) {
-            options.reasoning_effort = 'none';
-        }
+        // En Groq, omitir reasoning_effort (o 'default') en qwen3.8 = NO razona: hay que pedir un nivel explícito.
+        // 'low' ya acierta las preguntas con trampa (~1.100 tokens de salida, ~4 s); medium/high gastan igual o más.
+        options.reasoning_effort = disableThinking ? 'none' : 'low';
 
         return options;
     }
@@ -627,8 +633,10 @@ async function sendImageToGroq(base64Data, prompt) {
                 ],
                 stream: true,
                 temperature: currentProviderMode === 'groq-free' ? 0.2 : 0.7,
-                max_completion_tokens: GROQ_MAX_COMPLETION_TOKENS,
-                ...getGroqReasoningOptions(model, config.disableGroqThinking),
+                max_completion_tokens: currentProviderMode === 'groq-free' ? GROQ_SCREEN_MAX_COMPLETION_TOKENS : GROQ_MAX_COMPLETION_TOKENS,
+                // Capturas: razonamiento siempre activo (oculto). Sin él, el modelo elige la opción antes de
+                // pensar y se contradice o "piensa en voz alta" en la respuesta visible.
+                ...getGroqReasoningOptions(model, currentProviderMode === 'groq-free' ? false : config.disableGroqThinking),
             }),
         });
 
@@ -696,7 +704,7 @@ async function sendImageToGroq(base64Data, prompt) {
                 fullText,
                 finishReason,
             });
-            return { success: false, error: GROQ_EMPTY_RESPONSE_MESSAGE };
+            return { success: false, error: currentProviderMode === 'groq-free' ? GROQ_SCREEN_EMPTY_MESSAGE : GROQ_EMPTY_RESPONSE_MESSAGE };
         }
 
         saveScreenAnalysis(prompt, cleanedResponse, model);

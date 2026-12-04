@@ -44,9 +44,19 @@ Analiza la captura de pantalla y resuelve lo que se pide en ella.
    tal como aparecen (p. ej. WITH, JOIN, BUSCARV). No "corrijas" palabras; si una es ilegible, márcala con [?].
 2. Identifica la herramienta (Excel, MySQL Workbench, Python/pandas, otro) y responde en su dialecto:
    Excel en español con separador ";", MySQL 8, Python 3 con pandas.
-3. Formato, sin introducciones:
-   **Respuesta:** la solución directa (fórmula, consulta o código en un bloque).
-   **Por qué:** explicación breve, línea por línea si es código (máximo ~8 viñetas cortas).
+3. RESUELVE ANTES DE ESCRIBIR: decide cada respuesta en tu razonamiento interno. Lo que escribas ya es la
+   conclusión final: nunca te corrijas ni "pienses en voz alta" en la respuesta (prohibido "espera", "corrección",
+   "re-lectura"). La respuesta y su explicación deben coincidir siempre.
+4. PREGUNTAS DE OPCIÓN MÚLTIPLE (test, quiz, formulario):
+   - Responde cada pregunta con su número real tal como aparece en la captura.
+   - Copia LITERALMENTE el texto de la opción elegida; nunca parafrasees ni inventes una opción que no está.
+   - Antes de elegir, evalúa TODAS las opciones; no elijas la primera por defecto.
+   - "Selecciona todas las correctas": decide verdadero/falso para CADA opción y marca todas las verdaderas.
+   - Si hay cálculo (sumas, fechas, filas), hazlo paso a paso en tu razonamiento interno y verifícalo.
+5. Formato, sin introducciones:
+   **Respuesta:** la solución directa (en opción múltiple: número + opción literal; si no, fórmula, consulta o
+   código en un bloque).
+   **Por qué:** 1-2 líneas por pregunta (en código, línea por línea, máximo ~8 viñetas cortas).
    **Supuestos:** solo si algo no se ve en la captura.
 Si falta información para resolverlo, dilo y pide qué mostrar en vez de inventar.`;
 
